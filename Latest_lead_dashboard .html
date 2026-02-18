@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LeadVision Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#080d18;--surface:#0f1729;--surface2:#162038;--surface3:#1c2a48;
+  --border:#1e3056;--accent:#00d4ff;--accent2:#ff6b35;--accent3:#7c3aed;
+  --accent4:#10b981;--text:#e2e8f0;--muted:#64748b;
+  --hot:#ef4444;--warm:#f97316;--cm:#a78bfa;--green:#10b981;
+  --r: 16px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+
+/* ── UPLOAD ── */
+#upload-screen{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:100vh;padding:2rem;
+  background:radial-gradient(ellipse at 65% 15%,rgba(0,212,255,.07) 0%,transparent 55%),
+             radial-gradient(ellipse at 15% 85%,rgba(124,58,237,.07) 0%,transparent 55%),
+             var(--bg);
+}
+.upload-logo{font-family:'Syne',sans-serif;font-size:3rem;font-weight:800;letter-spacing:-1px;
+  background:linear-gradient(135deg,var(--accent),var(--accent3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.upload-sub{color:var(--muted);margin-bottom:3rem;font-size:.95rem;}
+.drop-zone{width:100%;max-width:540px;border:2px dashed var(--border);border-radius:24px;
+  padding:4rem 2rem;text-align:center;cursor:pointer;transition:all .3s;background:var(--surface);position:relative;}
+.drop-zone:hover,.drop-zone.drag-over{border-color:var(--accent);background:rgba(0,212,255,.04);
+  transform:translateY(-3px);box-shadow:0 24px 80px rgba(0,212,255,.12);}
+.drop-icon{font-size:3.5rem;display:block;margin-bottom:1rem;}
+.drop-zone h2{font-family:'Syne',sans-serif;font-size:1.3rem;font-weight:700;margin-bottom:.5rem;}
+.drop-zone p{color:var(--muted);font-size:.9rem;}
+#file-input{display:none;}
+.btn-upload{margin-top:1.5rem;display:inline-block;padding:.75rem 2.2rem;
+  background:linear-gradient(135deg,var(--accent),var(--accent3));color:#000;
+  font-family:'Syne',sans-serif;font-weight:700;font-size:.9rem;border-radius:50px;
+  border:none;cursor:pointer;letter-spacing:.5px;transition:opacity .2s,transform .2s;}
+.btn-upload:hover{opacity:.88;transform:scale(1.02);}
+#loading{display:none;flex-direction:column;align-items:center;gap:1rem;margin-top:2rem;}
+.spinner{width:40px;height:40px;border:3px solid var(--border);border-top-color:var(--accent);
+  border-radius:50%;animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* ── TOPBAR ── */
+#dashboard{display:none;}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:.9rem 2rem;
+  border-bottom:1px solid var(--border);background:var(--surface);position:sticky;top:0;z-index:100;
+  backdrop-filter:blur(12px);}
+.topbar-logo{font-family:'Syne',sans-serif;font-weight:800;font-size:1.4rem;
+  background:linear-gradient(135deg,var(--accent),var(--accent3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.topbar-meta{font-size:.8rem;color:var(--muted);}
+.btn-sm{padding:.45rem 1.1rem;background:var(--surface2);color:var(--text);border:1px solid var(--border);
+  border-radius:8px;cursor:pointer;font-size:.82rem;transition:background .2s;}
+.btn-sm:hover{background:var(--border);}
+
+/* ── MAIN ── */
+.main{padding:1.5rem 2rem 3rem;max-width:1900px;margin:0 auto;}
+
+/* ── FILTER ROW ── */
+.filter-row{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;margin-bottom:1.4rem;
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:.9rem 1.2rem;}
+.filter-row label{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;}
+.filter-row input[type=date]{background:var(--surface2);border:1px solid var(--border);color:var(--text);
+  padding:.4rem .9rem;border-radius:8px;font-size:.88rem;}
+.btn-primary{padding:.45rem 1.2rem;background:var(--accent);color:#000;border:none;border-radius:8px;
+  cursor:pointer;font-family:'Syne',sans-serif;font-weight:700;font-size:.82rem;transition:opacity .2s;}
+.btn-primary:hover{opacity:.85;}
+#filter-info{font-size:.8rem;color:var(--accent3);font-style:italic;}
+
+/* ── SECTION TITLE ── */
+.section-title{font-family:'Syne',sans-serif;font-weight:800;font-size:.78rem;
+  text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:.8rem;
+  padding-bottom:.4rem;border-bottom:1px solid var(--border);}
+
+/* ── KPI ROW ── */
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1rem;margin-bottom:1.8rem;}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+  padding:1.1rem 1.4rem;position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s;}
+.kpi:hover{transform:translateY(-2px);box-shadow:0 8px 32px rgba(0,0,0,.3);}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
+.kpi.c-blue::before{background:var(--accent);}
+.kpi.c-red::before{background:var(--hot);}
+.kpi.c-purple::before{background:var(--accent3);}
+.kpi.c-green::before{background:var(--accent4);}
+.kpi.c-orange::before{background:var(--accent2);}
+.kpi.c-cm::before{background:var(--cm);}
+.kpi.c-yellow::before{background:#f59e0b;}
+.kpi-label{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:.4rem;}
+.kpi-val{font-family:'Syne',sans-serif;font-size:1.9rem;font-weight:800;line-height:1;}
+.kpi.c-blue .kpi-val{color:var(--accent);}
+.kpi.c-red .kpi-val{color:var(--hot);}
+.kpi.c-purple .kpi-val{color:var(--accent3);}
+.kpi.c-green .kpi-val{color:var(--accent4);}
+.kpi.c-orange .kpi-val{color:var(--accent2);}
+.kpi.c-cm .kpi-val{color:var(--cm);}
+.kpi.c-yellow .kpi-val{color:#f59e0b;}
+.kpi-sub{font-size:.7rem;color:var(--muted);margin-top:.3rem;}
+
+/* ── HOT LEAD BIFURCATION ROW ── */
+.hot-bifurcation{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;margin-bottom:1.8rem;}
+.hot-card{border-radius:var(--r);padding:1.2rem 1.5rem;border:1px solid;position:relative;overflow:hidden;}
+.hot-card.hc-cm{background:linear-gradient(135deg,rgba(167,139,250,.08),rgba(124,58,237,.04));border-color:rgba(167,139,250,.3);}
+.hot-card.hc-rest{background:linear-gradient(135deg,rgba(239,68,68,.08),rgba(239,68,68,.03));border-color:rgba(239,68,68,.3);}
+.hot-card.hc-qual{background:linear-gradient(135deg,rgba(16,185,129,.08),rgba(16,185,129,.03));border-color:rgba(16,185,129,.3);}
+.hot-card-icon{font-size:1.8rem;margin-bottom:.5rem;}
+.hot-card-label{font-size:.72rem;text-transform:uppercase;letter-spacing:.8px;margin-bottom:.3rem;}
+.hot-card.hc-cm .hot-card-label{color:var(--cm);}
+.hot-card.hc-rest .hot-card-label{color:var(--hot);}
+.hot-card.hc-qual .hot-card-label{color:var(--green);}
+.hot-card-val{font-family:'Syne',sans-serif;font-size:2.4rem;font-weight:800;line-height:1;}
+.hot-card.hc-cm .hot-card-val{color:var(--cm);}
+.hot-card.hc-rest .hot-card-val{color:var(--hot);}
+.hot-card.hc-qual .hot-card-val{color:var(--green);}
+.hot-card-desc{font-size:.75rem;color:var(--muted);margin-top:.4rem;line-height:1.4;}
+.hot-card-pct{position:absolute;top:1rem;right:1rem;font-family:'Syne',sans-serif;font-size:.8rem;font-weight:700;
+  padding:.2rem .6rem;border-radius:50px;}
+.hc-cm .hot-card-pct{background:rgba(167,139,250,.15);color:var(--cm);}
+.hc-rest .hot-card-pct{background:rgba(239,68,68,.15);color:var(--hot);}
+.hc-qual .hot-card-pct{background:rgba(16,185,129,.15);color:var(--green);}
+
+/* ── CHART GRID ── */
+.charts-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:1.2rem;margin-bottom:1.8rem;}
+.charts-grid.three{grid-template-columns:repeat(3,1fr);}
+@media(max-width:1200px){.charts-grid,.charts-grid.three{grid-template-columns:1fr 1fr;}}
+@media(max-width:800px){.charts-grid,.charts-grid.three{grid-template-columns:1fr;}}
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:1.4rem;}
+.chart-card.wide{grid-column:1/-1;}
+.chart-title{font-family:'Syne',sans-serif;font-size:.95rem;font-weight:700;margin-bottom:.2rem;}
+.chart-sub{font-size:.75rem;color:var(--muted);margin-bottom:1.1rem;}
+.chart-wrap{position:relative;height:260px;}
+.chart-wrap.tall{height:300px;}
+
+/* ── BREAKDOWN GRID ── */
+.breakdown-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:1.2rem;margin-bottom:1.8rem;}
+.bd-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:1.3rem;}
+.bd-title{font-family:'Syne',sans-serif;font-size:.88rem;font-weight:700;margin-bottom:.9rem;
+  display:flex;align-items:center;gap:.5rem;}
+.dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.bd-row{display:flex;align-items:center;justify-content:space-between;
+  padding:.5rem 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:.84rem;}
+.bd-row:last-child{border-bottom:none;}
+.bd-label{max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);}
+.bd-right{display:flex;align-items:center;gap:.6rem;flex-shrink:0;}
+.bd-bar-wrap{width:80px;}
+.bd-bar{height:5px;border-radius:3px;min-width:3px;}
+.bd-cnt{font-family:'Syne',sans-serif;font-weight:700;font-size:.85rem;min-width:40px;text-align:right;}
+
+/* ── DAY TABLE ── */
+.table-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+  overflow:hidden;margin-bottom:1.8rem;}
+.table-header{padding:1.1rem 1.5rem;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;}
+.table-header h3{font-family:'Syne',sans-serif;font-size:.95rem;font-weight:700;}
+.table-scroll{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:.82rem;}
+thead th{background:var(--surface2);padding:.75rem 1rem;text-align:left;white-space:nowrap;
+  font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;}
+thead th.group-hot{border-bottom:2px solid var(--hot);}
+thead th.group-qual{border-bottom:2px solid var(--green);}
+thead th.group-google{border-bottom:2px solid var(--accent);}
+thead th.group-bucket{border-bottom:2px solid var(--accent3);}
+thead th.group-sub{border-bottom:2px solid #f59e0b;}
+tbody tr{border-bottom:1px solid rgba(255,255,255,.03);transition:background .15s;}
+tbody tr:hover{background:rgba(255,255,255,.025);}
+tbody td{padding:.65rem 1rem;white-space:nowrap;}
+.badge{display:inline-block;padding:.18rem .55rem;border-radius:50px;font-size:.7rem;font-weight:700;}
+.b-total{background:rgba(0,212,255,.12);color:var(--accent);}
+.b-hot{background:rgba(239,68,68,.12);color:var(--hot);}
+.b-cm{background:rgba(167,139,250,.12);color:var(--cm);}
+.b-qual{background:rgba(16,185,129,.12);color:var(--green);}
+.b-orange{background:rgba(249,115,22,.12);color:var(--warm);}
+.b-sub{background:rgba(245,158,11,.12);color:#f59e0b;}
+.b-gray{background:rgba(100,116,139,.12);color:#94a3b8;}
+.trend-up{color:#10b981;font-size:.72rem;}
+.trend-dn{color:#ef4444;font-size:.72rem;}
+
+/* ── OWNER TABLE ── */
+.owner-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.2rem;margin-bottom:1.8rem;}
+
+/* ── STAGE WISE ── */
+.stage-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:.9rem;margin-bottom:1.4rem;}
+.stage-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+  padding:1.1rem 1.3rem;position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s;}
+.stage-card:hover{transform:translateY(-2px);box-shadow:0 8px 32px rgba(0,0,0,.35);}
+.stage-icon{font-size:1.4rem;margin-bottom:.35rem;}
+.stage-name{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:.3rem;line-height:1.35;}
+.stage-count{font-family:'Syne',sans-serif;font-size:2rem;font-weight:800;line-height:1;margin-bottom:.25rem;}
+.stage-pct-badge{display:inline-block;padding:.15rem .55rem;border-radius:50px;font-size:.75rem;font-weight:700;margin-right:.3rem;}
+.stage-pct-label{font-size:.7rem;color:var(--muted);}
+.stage-bar-bg{width:100%;background:rgba(255,255,255,.06);border-radius:3px;height:4px;margin-top:.7rem;}
+.stage-bar-fill{height:4px;border-radius:3px;}
+
+.funnel-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:1.4rem;margin-bottom:1.8rem;}
+.funnel-title{font-family:'Syne',sans-serif;font-size:.95rem;font-weight:700;margin-bottom:.3rem;}
+.funnel-sub{font-size:.75rem;color:var(--muted);margin-bottom:1.3rem;}
+.funnel-row{display:flex;align-items:center;gap:.8rem;margin-bottom:.55rem;}
+.funnel-label{width:210px;flex-shrink:0;font-size:.82rem;color:var(--text);}
+.funnel-bar-wrap{flex:1;background:rgba(255,255,255,.05);border-radius:5px;height:30px;overflow:hidden;}
+.funnel-bar{height:100%;border-radius:5px;display:flex;align-items:center;padding:0 .7rem;min-width:4px;}
+.funnel-bar span{font-family:'Syne',sans-serif;font-size:.75rem;font-weight:700;color:#fff;white-space:nowrap;}
+.funnel-cnt{width:65px;text-align:right;font-family:'Syne',sans-serif;font-weight:700;font-size:.88rem;flex-shrink:0;}
+.funnel-pct{width:46px;text-align:right;font-size:.74rem;color:var(--muted);flex-shrink:0;}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════ UPLOAD ══════════════════════════════════ -->
+<div id="upload-screen">
+  <div class="upload-logo">⚡ LeadVision</div>
+  <p class="upload-sub">Upload your lead export to generate the analytics dashboard</p>
+  <div class="drop-zone" id="drop-zone">
+    <span class="drop-icon">📊</span>
+    <h2>Drop your file here</h2>
+    <p>Supports &nbsp;<strong>.xlsx</strong>&nbsp; &nbsp;<strong>.xls</strong>&nbsp; &nbsp;<strong>.csv</strong></p>
+    <button class="btn-upload" onclick="document.getElementById('file-input').click()">Browse File</button>
+    <input type="file" id="file-input" accept=".xlsx,.xls,.csv">
+  </div>
+  <div id="loading"><div class="spinner"></div><p style="color:var(--muted);font-size:.9rem;">Processing leads…</p></div>
+</div>
+
+<!-- ══════════════════════════════════ DASHBOARD ══════════════════════════════════ -->
+<div id="dashboard">
+  <div class="topbar">
+    <div class="topbar-logo">⚡ LeadVision</div>
+    <div class="topbar-meta" id="file-meta">—</div>
+    <button class="btn-sm" onclick="resetDashboard()">↩ New File</button>
+  </div>
+
+  <div class="main">
+
+    <!-- FILTER -->
+    <div class="filter-row">
+      <label>From</label>
+      <input type="date" id="date-from">
+      <label>To</label>
+      <input type="date" id="date-to">
+      <button class="btn-primary" onclick="applyFilter()">Apply</button>
+      <button class="btn-sm" onclick="clearFilter()">Clear</button>
+      <span id="filter-info"></span>
+    </div>
+
+    <!-- ── SECTION: OVERVIEW KPIs ── -->
+    <div class="section-title">📌 Overview</div>
+    <div class="kpi-row" id="kpi-row"></div>
+
+    <!-- ── SECTION: HOT LEAD BIFURCATION ── -->
+    <div class="section-title">🔥 Hot Lead Bifurcation</div>
+    <div class="hot-bifurcation" id="hot-bifurcation"></div>
+
+    <!-- ── SECTION: STAGE-WISE LEADS ── -->
+    <div class="section-title">🎯 Stage-wise Lead Breakdown</div>
+    <div class="stage-grid" id="stage-cards"></div>
+    <div class="funnel-wrap">
+      <div class="funnel-title">Lead Stage Funnel — Count & % of Total</div>
+      <div class="funnel-sub">Sorted by volume · hover cards above for details</div>
+      <div id="stage-funnel"></div>
+    </div>
+
+    <!-- ── SECTION: DAILY CHART ── -->
+    <div class="section-title">📅 Daily Trends</div>
+    <div class="charts-grid" style="margin-bottom:1.8rem;">
+      <div class="chart-card wide">
+        <div class="chart-title">Daily Lead Volume — Hot Lead Bifurcation</div>
+        <div class="chart-sub">Total vs Hot (CM 10+) vs Hot (Rest) per day</div>
+        <div class="chart-wrap tall"><canvas id="chart-daily"></canvas></div>
+      </div>
+    </div>
+
+    <!-- ── SECTION: LEAD QUALITY & GOOGLE ── -->
+    <div class="section-title">📊 Lead Quality & Google Status</div>
+    <div class="charts-grid three">
+      <div class="chart-card">
+        <div class="chart-title">Lead Quality / Stage</div>
+        <div class="chart-sub">Distribution by lead stage</div>
+        <div class="chart-wrap"><canvas id="chart-quality"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Google Account Status</div>
+        <div class="chart-sub">Connection status across all leads</div>
+        <div class="chart-wrap"><canvas id="chart-google"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Subscription Status</div>
+        <div class="chart-sub">Active, failed, revoked, paused</div>
+        <div class="chart-wrap"><canvas id="chart-sub"></canvas></div>
+      </div>
+    </div>
+
+    <!-- ── SECTION: BREAKDOWNS ── -->
+    <div class="section-title">🗂️ Breakdowns</div>
+    <div class="breakdown-grid">
+      <div class="bd-card"><div class="bd-title"><span class="dot" style="background:#00d4ff"></span>Dialler Lead Bucket</div><div id="bd-bucket"></div></div>
+      <div class="bd-card"><div class="bd-title"><span class="dot" style="background:#7c3aed"></span>Review Count Buckets</div><div id="bd-reviews"></div></div>
+      <div class="bd-card"><div class="bd-title"><span class="dot" style="background:#10b981"></span>Google Connect Status</div><div id="bd-gconnect"></div></div>
+      <div class="bd-card"><div class="bd-title"><span class="dot" style="background:#f97316"></span>Lead Source</div><div id="bd-source"></div></div>
+      <div class="bd-card"><div class="bd-title"><span class="dot" style="background:#f59e0b"></span>UTM Source</div><div id="bd-utm"></div></div>
+      <div class="bd-card"><div class="bd-title"><span class="dot" style="background:#ef4444"></span>Primary Category (Top 10)</div><div id="bd-category"></div></div>
+      <div class="bd-card"><div class="bd-title"><span class="dot" style="background:#a78bfa"></span>Convin Lead Type / City</div><div id="bd-city"></div></div>
+      <div class="bd-card"><div class="bd-title"><span class="dot" style="background:#10b981"></span>Owner Performance</div><div id="bd-owner"></div></div>
+    </div>
+
+    <!-- ── SECTION: DAY-WISE TABLE ── -->
+    <div class="section-title">📋 Day-wise Lead Summary</div>
+    <div class="table-card">
+      <div class="table-header">
+        <h3>Complete Day-wise Breakdown</h3>
+        <span id="day-table-count" style="font-size:.78rem;color:var(--muted);"></span>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th rowspan="2" style="vertical-align:bottom;">Date</th>
+              <th rowspan="2" style="vertical-align:bottom;">Total</th>
+              <th colspan="3" class="group-hot" style="text-align:center;">🔥 Hot Leads</th>
+              <th colspan="2" class="group-qual" style="text-align:center;">✅ Qualified</th>
+              <th colspan="3" class="group-google" style="text-align:center;">🔗 Google Status</th>
+              <th colspan="5" class="group-bucket" style="text-align:center;">🗂️ Dialler Bucket</th>
+              <th colspan="2" class="group-sub" style="text-align:center;">💳 Subscription</th>
+            </tr>
+            <tr>
+              <th class="group-hot">CM 10+</th>
+              <th class="group-hot">Rest</th>
+              <th class="group-hot">Total Hot</th>
+              <th class="group-qual">CM 10+</th>
+              <th class="group-qual">All Qual</th>
+              <th class="group-google">Connected</th>
+              <th class="group-google">Map Loc</th>
+              <th class="group-google">Not Found</th>
+              <th class="group-bucket">0 Rev GC</th>
+              <th class="group-bucket">1–10</th>
+              <th class="group-bucket">11–50</th>
+              <th class="group-bucket">51+</th>
+              <th class="group-bucket">3 Ans GNC</th>
+              <th class="group-sub">Active</th>
+              <th class="group-sub">Failed</th>
+            </tr>
+          </thead>
+          <tbody id="day-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── SECTION: ADDITIONAL CHARTS ── -->
+    <div class="section-title">📈 Additional Insights</div>
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-title">Hot Lead Daily Trend (Stacked)</div>
+        <div class="chart-sub">CM 10+ Hot vs Rest Hot over time</div>
+        <div class="chart-wrap"><canvas id="chart-hot-stack"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Review Distribution</div>
+        <div class="chart-sub">No. of leads by review count range</div>
+        <div class="chart-wrap"><canvas id="chart-review-dist"></canvas></div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /dashboard -->
+
+<script>
+// ════════════════════════════════════════════════════════════════════
+// UPLOAD
+// ════════════════════════════════════════════════════════════════════
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); const f = e.dataTransfer.files[0]; if(f) processFile(f); });
+fileInput.addEventListener('change', e => { if(e.target.files[0]) processFile(e.target.files[0]); });
+
+let allLeads = [], filteredLeads = [], charts = {};
+
+function processFile(file) {
+  document.getElementById('loading').style.display = 'flex';
+  dropZone.style.opacity = '.4';
+  const isCSV = file.name.toLowerCase().endsWith('.csv');
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const wb = isCSV
+        ? XLSX.read(e.target.result, { type:'string', cellDates:true, raw:false })
+        : XLSX.read(e.target.result, { type:'array', cellDates:true });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const raw = XLSX.utils.sheet_to_json(ws, { header:1, defval:null });
+      const headers = raw[0];
+      const cm = {};
+      headers.forEach((h,i) => { if(h) cm[String(h).trim()] = i; });
+
+      allLeads = raw.slice(1).map(row => ({
+        createdOn:           row[cm['Created On']],
+        hotLead:             row[cm['Hot Lead']],
+        leadStage:           row[cm['Lead Stage']],
+        leadQuality:         row[cm['Lead Quality']],
+        noOfReviews:         row[cm['No of Reviews']],
+        googleScore:         row[cm['Google Score']],
+        googleAccountStatus: row[cm['Google Account Status']],
+        diallerBucket:       row[cm['Dialler Lead Bucket']],
+        googleConnect:       row[cm['google connect']],
+        leadSource:          row[cm['Lead Source']],
+        utmSource:           row[cm['UTM source']],
+        utmCampaign:         row[cm['UTM campaign']],
+        primaryCategory:     row[cm['Primary Category']],
+        convinCity:          row[cm['Convin Lead Type']],
+        owner:               row[cm['Owner']],
+        subscriptionStatus:  row[cm['subscription status']],
+        threeAnswer:         row[cm['Three Answer']],
+        ezoCustomer:         row[cm['EZO Customer']],
+        callForAudit:        row[cm['Call for Audit']],
+        inAppPayment:        row[cm['In App Payment']],
+        firstPaymentDate:    row[cm['First Payment Date']],
+      })).filter(r => r.createdOn);
+
+      document.getElementById('file-meta').textContent = `${file.name}  •  ${allLeads.length.toLocaleString()} leads`;
+      filteredLeads = [...allLeads];
+      showDashboard();
+    } catch(err) {
+      alert('Error reading file: ' + err.message);
+      document.getElementById('loading').style.display = 'none';
+      dropZone.style.opacity = '1';
+    }
+  };
+  isCSV ? reader.readAsText(file,'UTF-8') : reader.readAsArrayBuffer(file);
+}
+
+function showDashboard() {
+  document.getElementById('upload-screen').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+  renderAll();
+}
+function resetDashboard() {
+  document.getElementById('upload-screen').style.display = 'flex';
+  document.getElementById('dashboard').style.display = 'none';
+  document.getElementById('loading').style.display = 'none';
+  dropZone.style.opacity = '1';
+  document.getElementById('file-input').value = '';
+  allLeads = []; filteredLeads = [];
+  Object.values(charts).forEach(c => c.destroy()); charts = {};
+}
+
+// ════════════════════════════════════════════════════════════════════
+// FILTER
+// ════════════════════════════════════════════════════════════════════
+function applyFilter() {
+  const from = document.getElementById('date-from').value;
+  const to   = document.getElementById('date-to').value;
+  filteredLeads = allLeads.filter(r => {
+    const d = parseDate(r.createdOn); if(!d) return false;
+    const ds = fmtDate(d);
+    if(from && ds < from) return false;
+    if(to   && ds > to  ) return false;
+    return true;
+  });
+  document.getElementById('filter-info').textContent =
+    (from||to) ? `Showing ${filteredLeads.length.toLocaleString()} of ${allLeads.length.toLocaleString()} leads` : '';
+  renderAll();
+}
+function clearFilter() {
+  document.getElementById('date-from').value = '';
+  document.getElementById('date-to').value   = '';
+  filteredLeads = [...allLeads];
+  document.getElementById('filter-info').textContent = '';
+  renderAll();
+}
+
+// ════════════════════════════════════════════════════════════════════
+// HELPERS
+// ════════════════════════════════════════════════════════════════════
+function parseDate(v) {
+  if(!v) return null;
+  if(v instanceof Date) return isNaN(v)?null:v;
+  const d = new Date(v); return isNaN(d)?null:d;
+}
+function fmtDate(d) { return d.toISOString().slice(0,10); }
+function fmtDisp(s) {
+  const d = new Date(s+'T00:00:00');
+  return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+}
+function pct(n,t) { return t ? Math.round(n/t*100) : 0; }
+function avg(arr) { return arr.length ? Math.round(arr.reduce((a,b)=>a+b,0)/arr.length) : 0; }
+function numReviews(r) { const v = parseFloat(r.noOfReviews); return isNaN(v)?0:v; }
+
+// ── KEY CLASSIFIERS ──
+function isCM10plus(r)   { return r.googleAccountStatus === 'connected-manager' && numReviews(r) >= 10; }
+function isHotCM10(r)    { return r.hotLead == 1 && isCM10plus(r); }
+function isHotRest(r)    { return r.hotLead == 1 && !isCM10plus(r); }
+function isHot(r)        { return r.hotLead == 1; }
+function isQualified(r)  { return isCM10plus(r); }   // CM+10+ = qualified per requirement
+
+function countObj(leads, keyFn, limit=20) {
+  const c = {};
+  leads.forEach(r => { const k = keyFn(r); if(k===null||k===undefined) return; c[k]=(c[k]||0)+1; });
+  return Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,limit);
+}
+
+// ════════════════════════════════════════════════════════════════════
+// RENDER ALL
+// ════════════════════════════════════════════════════════════════════
+function renderAll() {
+  const L = filteredLeads;
+  const total = L.length;
+
+  // ── Hot lead counts
+  const hotCM10    = L.filter(isHotCM10).length;
+  const hotRest    = L.filter(isHotRest).length;
+  const totalHot   = hotCM10 + hotRest;
+  const qualified  = L.filter(isQualified).length;  // CM+10+
+  const gcConnected = L.filter(r => r.googleAccountStatus === 'connected-manager').length;
+  const revVals    = L.map(numReviews).filter(v=>v>0);
+  const avgRev     = avg(revVals);
+  const activeSub  = L.filter(r=>r.subscriptionStatus==='ACTIVE').length;
+  const ezo        = L.filter(r=>r.ezoCustomer===1||r.ezoCustomer==='1').length;
+
+  // ── KPIs
+  document.getElementById('kpi-row').innerHTML = `
+    <div class="kpi c-blue"><div class="kpi-label">Total Leads</div><div class="kpi-val">${total.toLocaleString()}</div></div>
+    <div class="kpi c-red"><div class="kpi-label">Total Hot Leads</div><div class="kpi-val">${totalHot.toLocaleString()}</div><div class="kpi-sub">${pct(totalHot,total)}% of total</div></div>
+    <div class="kpi c-cm"><div class="kpi-label">Hot — CM 10+</div><div class="kpi-val">${hotCM10.toLocaleString()}</div><div class="kpi-sub">${pct(hotCM10,totalHot)}% of hot leads</div></div>
+    <div class="kpi c-orange"><div class="kpi-label">Hot — Rest</div><div class="kpi-val">${hotRest.toLocaleString()}</div><div class="kpi-sub">${pct(hotRest,totalHot)}% of hot leads</div></div>
+    <div class="kpi c-green"><div class="kpi-label">Qualified (CM 10+)</div><div class="kpi-val">${qualified.toLocaleString()}</div><div class="kpi-sub">${pct(qualified,total)}% of total</div></div>
+    <div class="kpi c-purple"><div class="kpi-label">Google Connected</div><div class="kpi-val">${gcConnected.toLocaleString()}</div><div class="kpi-sub">${pct(gcConnected,total)}% of total</div></div>
+    <div class="kpi c-yellow"><div class="kpi-label">Active Subscriptions</div><div class="kpi-val">${activeSub.toLocaleString()}</div></div>
+    <div class="kpi c-blue"><div class="kpi-label">Avg Reviews</div><div class="kpi-val">${avgRev}</div><div class="kpi-sub">across leads with data</div></div>
+  `;
+
+  // ── Hot Bifurcation Cards
+  document.getElementById('hot-bifurcation').innerHTML = `
+    <div class="hot-card hc-cm">
+      <span class="hot-card-pct">${pct(hotCM10,total)}% of total</span>
+      <div class="hot-card-icon">🔗🔥</div>
+      <div class="hot-card-label">Hot — Connected Manager + 10+ Reviews</div>
+      <div class="hot-card-val">${hotCM10.toLocaleString()}</div>
+      <div class="hot-card-desc">Leads with Hot Lead = 1, Google Account = Connected Manager, Reviews ≥ 10. These are also counted as Qualified.</div>
+    </div>
+    <div class="hot-card hc-rest">
+      <span class="hot-card-pct">${pct(hotRest,total)}% of total</span>
+      <div class="hot-card-icon">🔥</div>
+      <div class="hot-card-label">Hot — Rest of Conditions</div>
+      <div class="hot-card-val">${hotRest.toLocaleString()}</div>
+      <div class="hot-card-desc">Leads with Hot Lead = 1 but not meeting CM + 10+ criteria. May have lower review count or different Google status.</div>
+    </div>
+    <div class="hot-card hc-qual">
+      <span class="hot-card-pct">${pct(qualified,total)}% of total</span>
+      <div class="hot-card-icon">✅</div>
+      <div class="hot-card-label">All Qualified (CM + 10+ Reviews)</div>
+      <div class="hot-card-val">${qualified.toLocaleString()}</div>
+      <div class="hot-card-desc">All Connected Manager leads with 10+ reviews — whether hot or not. Superset of Hot CM 10+ category.</div>
+    </div>
+  `;
+
+  // ── Stage charts
+  renderStageSection(L, total);
+
+  // ── Day aggregation
+  const byDay = {};
+  L.forEach(r => {
+    const d = parseDate(r.createdOn); if(!d) return;
+    const ds = fmtDate(d);
+    if(!byDay[ds]) byDay[ds]=[];
+    byDay[ds].push(r);
+  });
+  const days = Object.keys(byDay).sort();
+
+  // ── Charts
+  renderDailyChart(days, byDay);
+  renderQualityChart(L);
+  renderGoogleChart(L);
+  renderSubChart(L);
+  renderHotStackChart(days, byDay);
+  renderReviewDistChart(L);
+
+  // ── Breakdowns
+  renderBD('bd-bucket', countObj(L, r=>r.diallerBucket||'Not Set'), '#00d4ff', total);
+  renderBD('bd-reviews', countObj(L, r=>{
+    const v=numReviews(r);
+    if(v===0) return 'No Reviews';
+    if(v<=5) return '1–5';
+    if(v<=10) return '6–10';
+    if(v<=25) return '11–25';
+    if(v<=50) return '26–50';
+    if(v<=100) return '51–100';
+    if(v<=200) return '101–200';
+    return '200+';
+  }), '#7c3aed', total);
+  renderBD('bd-gconnect', countObj(L, r=>{
+    if(r.googleConnect==='Yes') return '✅ google connect = Yes';
+    const m={'connected-manager':'🔗 Connected Manager','map-location':'📍 Map Location','map-location-not-found':'❌ Map Not Found'};
+    return m[r.googleAccountStatus]||'❓ Unknown';
+  }), '#10b981', total);
+  renderBD('bd-source', countObj(L, r=>r.leadSource||'Unknown'), '#f97316', total);
+  renderBD('bd-utm', countObj(L, r=>r.utmSource||null, 10), '#f59e0b', total);
+  renderBD('bd-category', countObj(L, r=>r.primaryCategory||null, 10), '#ef4444', total);
+  renderBD('bd-city', countObj(L, r=>r.convinCity||null, 10), '#a78bfa', total);
+  renderBD('bd-owner', countObj(L, r=>r.owner||'Unknown', 12), '#10b981', total);
+
+  // ── Day table
+  renderDayTable(days, byDay);
+  document.getElementById('day-table-count').textContent = `${days.length} days`;
+}
+
+function renderBD(id, entries, color, total) {
+  const max = entries[0]?.[1]||1;
+  document.getElementById(id).innerHTML = entries.map(([label,cnt])=>`
+    <div class="bd-row">
+      <span class="bd-label" title="${label}">${label}</span>
+      <div class="bd-right">
+        <div class="bd-bar-wrap"><div class="bd-bar" style="width:${Math.round(cnt/max*100)}%;background:${color};"></div></div>
+        <span class="bd-cnt" style="color:${color};">${cnt.toLocaleString()}</span>
+      </div>
+    </div>
+  `).join('')||'<p style="color:var(--muted);font-size:.83rem;padding:.5rem 0;">No data</p>';
+}
+
+function renderDayTable(days, byDay) {
+  const tbody = document.getElementById('day-table-body');
+  const revDays = [...days].reverse();
+
+  tbody.innerHTML = revDays.map((ds,i) => {
+    const rows = byDay[ds];
+    const total = rows.length;
+    const hcm = rows.filter(isHotCM10).length;
+    const hrest = rows.filter(isHotRest).length;
+    const htotal = hcm + hrest;
+    const qual = rows.filter(isQualified).length;
+    const gc = rows.filter(r=>r.googleAccountStatus==='connected-manager').length;
+    const ml = rows.filter(r=>r.googleAccountStatus==='map-location').length;
+    const nf = rows.filter(r=>r.googleAccountStatus==='map-location-not-found').length;
+    const b0 = rows.filter(r=>r.diallerBucket==='0 Reviews - GC').length;
+    const b1 = rows.filter(r=>r.diallerBucket==='1 - 10 Reviews').length;
+    const b11 = rows.filter(r=>r.diallerBucket==='11 - 50 Reviews').length;
+    const b51 = rows.filter(r=>r.diallerBucket==='51+ Reviews').length;
+    const bTA = rows.filter(r=>r.diallerBucket==='Three Ans - GNC').length;
+    const sub = rows.filter(r=>r.subscriptionStatus==='ACTIVE').length;
+    const fail = rows.filter(r=>r.subscriptionStatus==='FAILED').length;
+
+    const prevDs = revDays[i+1];
+    let trend = '';
+    if(prevDs) {
+      const prevTotal = byDay[prevDs].length;
+      const diff = total - prevTotal;
+      trend = diff>0 ? `<span class="trend-up">▲${diff}</span>` : diff<0 ? `<span class="trend-dn">▼${Math.abs(diff)}</span>` : '';
+    }
+
+    return `<tr>
+      <td><strong>${fmtDisp(ds)}</strong></td>
+      <td><span class="badge b-total">${total}</span> ${trend}</td>
+      <td><span class="badge b-cm">${hcm}</span></td>
+      <td><span class="badge b-hot">${hrest}</span></td>
+      <td><strong style="color:#ef4444">${htotal}</strong></td>
+      <td><span class="badge b-cm">${qual}</span></td>
+      <td><span class="badge b-qual">${qual}</span></td>
+      <td><span class="badge b-cm">${gc}</span></td>
+      <td>${ml||'—'}</td>
+      <td>${nf||'—'}</td>
+      <td>${b0||'—'}</td>
+      <td>${b1||'—'}</td>
+      <td>${b11||'—'}</td>
+      <td>${b51||'—'}</td>
+      <td>${bTA||'—'}</td>
+      <td>${sub?`<span class="badge b-sub">${sub}</span>`:'—'}</td>
+      <td>${fail?`<span class="badge b-hot">${fail}</span>`:'—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ════════════════════════════════════════════════════════════════════
+// STAGE-WISE SECTION
+// ════════════════════════════════════════════════════════════════════
+const STAGE_META = {
+  'New Lead':                  { icon:'🆕', color:'#64748b', bg:'rgba(100,116,139,.15)' },
+  'Registered':                { icon:'📝', color:'#00d4ff', bg:'rgba(0,212,255,.15)' },
+  'Audit Required':            { icon:'🔍', color:'#7c3aed', bg:'rgba(124,58,237,.15)' },
+  'Audit Completed':           { icon:'✅', color:'#10b981', bg:'rgba(16,185,129,.15)' },
+  'M1':                        { icon:'💰', color:'#f97316', bg:'rgba(249,115,22,.15)' },
+  'Plan Purchased':            { icon:'🎉', color:'#10b981', bg:'rgba(16,185,129,.2)' },
+  'Hold':                      { icon:'⏸️',  color:'#f59e0b', bg:'rgba(245,158,11,.15)' },
+  'Revoked':                   { icon:'🚫', color:'#ef4444', bg:'rgba(239,68,68,.15)' },
+  'Rejected/ Not Interested':  { icon:'👎', color:'#ef4444', bg:'rgba(239,68,68,.12)' },
+  'Rejected Lead/ No Business':{ icon:'❌', color:'#6b7280', bg:'rgba(107,114,128,.12)' },
+  'Unknown':                   { icon:'❓', color:'#374151', bg:'rgba(55,65,81,.12)' },
+};
+
+// Stage funnel order (top = earliest in funnel)
+const FUNNEL_ORDER = [
+  'New Lead','Registered','Audit Required','Audit Completed',
+  'M1','Plan Purchased','Hold','Revoked',
+  'Rejected/ Not Interested','Rejected Lead/ No Business','Unknown'
+];
+
+function renderStageSection(L, total) {
+  // Count by stage
+  const stageCounts = {};
+  L.forEach(r => {
+    const s = r.leadStage || 'Unknown';
+    stageCounts[s] = (stageCounts[s] || 0) + 1;
+  });
+
+  const sorted = Object.entries(stageCounts).sort((a,b) => b[1]-a[1]);
+  const maxCount = sorted[0]?.[1] || 1;
+
+  // ── Stage cards
+  document.getElementById('stage-cards').innerHTML = sorted.map(([stage, cnt]) => {
+    const m = STAGE_META[stage] || { icon:'❓', color:'#64748b', bg:'rgba(100,116,139,.15)' };
+    const p = total ? (cnt/total*100).toFixed(1) : 0;
+    const barW = Math.round(cnt/maxCount*100);
+    return `
+      <div class="stage-card" title="${stage}: ${cnt} leads (${p}% of total)">
+        <div class="stage-icon">${m.icon}</div>
+        <div class="stage-name">${stage}</div>
+        <div class="stage-count" style="color:${m.color};">${cnt.toLocaleString()}</div>
+        <div>
+          <span class="stage-pct-badge" style="background:${m.bg};color:${m.color};">${p}%</span>
+          <span class="stage-pct-label">of total</span>
+        </div>
+        <div class="stage-bar-bg">
+          <div class="stage-bar-fill" style="width:${barW}%;background:${m.color};"></div>
+        </div>
+      </div>`;
+  }).join('');
+
+  // ── Funnel rows (use funnel order, then any remaining)
+  const orderedStages = [
+    ...FUNNEL_ORDER.filter(s => stageCounts[s]),
+    ...sorted.map(([s])=>s).filter(s => !FUNNEL_ORDER.includes(s))
+  ];
+
+  document.getElementById('stage-funnel').innerHTML = orderedStages.map(stage => {
+    const cnt = stageCounts[stage] || 0;
+    const m = STAGE_META[stage] || { icon:'❓', color:'#64748b', bg:'rgba(100,116,139,.15)' };
+    const p = total ? (cnt/total*100).toFixed(1) : '0.0';
+    const barW = Math.max(2, Math.round(cnt/maxCount*100));
+    return `
+      <div class="funnel-row">
+        <div class="funnel-label">${m.icon} ${stage}</div>
+        <div class="funnel-bar-wrap">
+          <div class="funnel-bar" style="width:${barW}%;background:${m.color};">
+            <span>${cnt.toLocaleString()}</span>
+          </div>
+        </div>
+        <div class="funnel-cnt" style="color:${m.color};">${cnt.toLocaleString()}</div>
+        <div class="funnel-pct">${p}%</div>
+      </div>`;
+  }).join('');
+}
+
+
+const GRID = { color:'rgba(255,255,255,0.05)' };
+const TICK = { color:'#64748b', font:{size:10} };
+
+function mkChart(id, type, data, options) {
+  if(charts[id]) charts[id].destroy();
+  charts[id] = new Chart(document.getElementById(id), { type, data, options });
+}
+
+function renderDailyChart(days, byDay) {
+  const labels = days.map(d => { const dt=new Date(d+'T00:00:00'); return dt.toLocaleDateString('en-IN',{day:'2-digit',month:'short'}); });
+  mkChart('chart-daily','bar',{
+    labels,
+    datasets:[
+      { label:'Total Leads', data:days.map(d=>byDay[d].length), backgroundColor:'rgba(0,212,255,0.25)', borderColor:'#00d4ff', borderWidth:1, borderRadius:3, order:2 },
+      { label:'Hot CM 10+', data:days.map(d=>byDay[d].filter(isHotCM10).length), backgroundColor:'rgba(167,139,250,0.7)', borderColor:'#a78bfa', borderWidth:1, borderRadius:3, order:1 },
+      { label:'Hot Rest', data:days.map(d=>byDay[d].filter(isHotRest).length), backgroundColor:'rgba(239,68,68,0.7)', borderColor:'#ef4444', borderWidth:1, borderRadius:3, order:1 },
+    ]
+  },{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{color:'#94a3b8',font:{size:11}}}},
+    scales:{x:{stacked:false,ticks:{...TICK,maxRotation:45},grid:GRID},y:{ticks:TICK,grid:GRID}}
+  });
+}
+
+function renderQualityChart(L) {
+  const entries = countObj(L, r=>r.leadStage||'Unknown');
+  const COLORS = ['#00d4ff','#7c3aed','#10b981','#f97316','#ef4444','#f59e0b','#3b82f6','#ec4899'];
+  mkChart('chart-quality','doughnut',{
+    labels: entries.map(([k])=>k),
+    datasets:[{ data:entries.map(([,v])=>v), backgroundColor:COLORS, borderWidth:2, borderColor:'#0f1729' }]
+  },{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{position:'right',labels:{color:'#94a3b8',font:{size:10},padding:10,boxWidth:10}}}
+  });
+}
+
+function renderGoogleChart(L) {
+  const MAP = {'connected-manager':'Connected Mgr','map-location':'Map Location','map-location-not-found':'Not Found'};
+  const entries = countObj(L, r=>MAP[r.googleAccountStatus]||'Unknown');
+  const COLORS = ['#10b981','#00d4ff','#ef4444','#64748b','#f59e0b'];
+  mkChart('chart-google','doughnut',{
+    labels:entries.map(([k])=>k),
+    datasets:[{ data:entries.map(([,v])=>v), backgroundColor:COLORS, borderWidth:2, borderColor:'#0f1729' }]
+  },{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{position:'right',labels:{color:'#94a3b8',font:{size:10},padding:10,boxWidth:10}}}
+  });
+}
+
+function renderSubChart(L) {
+  const entries = countObj(L, r=>r.subscriptionStatus||'Not Set');
+  const COLOR_MAP = { ACTIVE:'#10b981', FAILED:'#ef4444', REVOKED:'#f97316', PAUSED:'#f59e0b', ACTIVATION_IN_PROGRESS:'#00d4ff', 'Not Set':'#374151' };
+  mkChart('chart-sub','doughnut',{
+    labels:entries.map(([k])=>k),
+    datasets:[{ data:entries.map(([,v])=>v), backgroundColor:entries.map(([k])=>COLOR_MAP[k]||'#64748b'), borderWidth:2, borderColor:'#0f1729' }]
+  },{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{position:'right',labels:{color:'#94a3b8',font:{size:10},padding:10,boxWidth:10}}}
+  });
+}
+
+function renderHotStackChart(days, byDay) {
+  const labels = days.map(d=>{const dt=new Date(d+'T00:00:00');return dt.toLocaleDateString('en-IN',{day:'2-digit',month:'short'});});
+  mkChart('chart-hot-stack','bar',{
+    labels,
+    datasets:[
+      { label:'Hot CM 10+', data:days.map(d=>byDay[d].filter(isHotCM10).length), backgroundColor:'rgba(167,139,250,0.8)', borderColor:'#a78bfa', borderWidth:1, borderRadius:3 },
+      { label:'Hot Rest', data:days.map(d=>byDay[d].filter(isHotRest).length), backgroundColor:'rgba(239,68,68,0.8)', borderColor:'#ef4444', borderWidth:1, borderRadius:3 },
+    ]
+  },{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{color:'#94a3b8',font:{size:11}}}},
+    scales:{x:{stacked:true,ticks:{...TICK,maxRotation:45},grid:GRID},y:{stacked:true,ticks:TICK,grid:GRID}}
+  });
+}
+
+function renderReviewDistChart(L) {
+  const buckets=[['0',0,0],['1–5',1,5],['6–10',6,10],['11–25',11,25],['26–50',26,50],['51–100',51,100],['101–200',101,200],['200+',201,Infinity]];
+  const data = buckets.map(([,lo,hi])=>L.filter(r=>{const v=numReviews(r);return v>=lo&&v<=hi;}).length);
+  mkChart('chart-review-dist','bar',{
+    labels:buckets.map(([l])=>l),
+    datasets:[{ label:'Leads', data, backgroundColor:['#374151','#3b82f6','#06b6d4','#10b981','#84cc16','#f59e0b','#f97316','#ef4444'],borderRadius:6 }]
+  },{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false}},
+    scales:{x:{ticks:{...TICK},grid:GRID},y:{ticks:TICK,grid:GRID}}
+  });
+}
+</script>
+</body>
+</html>
